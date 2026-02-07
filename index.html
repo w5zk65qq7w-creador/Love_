@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Un Reto por Amor</title>
+    <style>
+        :root {
+            --old-paper: #f4e4bc;
+            --border-color: #b8926a;
+            --galaxy-dark: #090a0f;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #1b2735 0%, var(--galaxy-dark) 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'serif';
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Estrellas animadas */
+        .stars {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            z-index: -1;
+            opacity: 0.6;
+        }
+
+        h2 { color: white; text-shadow: 0 0 10px #ff4d6d; font-size: 1rem; text-align: center; margin: 10px; }
+
+        /* Rejilla 3x4 (12 cartas) */
+        .memory-game {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 95%;
+            max-width: 360px;
+            perspective: 1000px;
+        }
+
+        .card {
+            aspect-ratio: 3/4;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.4s;
+            cursor: pointer;
+        }
+
+        .card.flip { transform: rotateY(180deg); }
+
+        .front, .back {
+            position: absolute;
+            width: 100%; height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+        }
+
+        .back {
+            background: var(--old-paper);
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            color: #5d4037;
+            font-size: 1.5rem;
+            z-index: 2;
+        }
+
+        .front {
+            background: #fff;
+            transform: rotateY(180deg);
+            font-size: 1.8rem;
+        }
+
+        /* Modal */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+
+        .modal-content {
+            background: var(--old-paper);
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            padding: 25px;
+            border-radius: 5px;
+            border: 5px double var(--border-color);
+            max-width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            text-align: center;
+            position: relative;
+        }
+
+        .modal-content p { color: #3e2723; line-height: 1.6; font-size: 0.95rem; text-align: justify; }
+        .modal-content img { width: 100%; border-radius: 10px; margin-bottom: 15px; border: 2px solid var(--border-color); }
+        .close-btn { margin-top: 15px; padding: 12px; width: 100%; background: #5d4037; color: white; border: none; font-weight: bold; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="stars"></div>
+    <h2 id="status">Solo 3 pares tienen mensaje... ¿Podrás hallarlos?</h2>
+
+    <div class="memory-game" id="game-board"></div>
+
+    <div id="modal">
+        <div class="modal-content">
+            <div id="message-body"></div>
+            <button class="close-btn" onclick="closeModal()">Continuar buscando</button>
+        </div>
+    </div>
+
+    <script>
+        const messages = [
+            { 
+                text: "Mi niña, en esta primera carta quisiera decirte que eres la persona que más amo en el mundo. Me fascina todo de ti y quiero, en serio, pasar mil experiencias y momentos lindos a tu lado porque eres mi prioridad. Siempre lucharé hasta el final; sé que es complicado por tu familia, pero a mí no me importa la verdad, a mí lo que me importa es amarte, protegerte y estar a tu lado en las buenas o en las malas. Sabes que cuentas conmigo para lo que sea, mi niña preciosa.",
+                img: "https://via.placeholder.com/300x200/5d4037/ffffff?text=Mi+Prioridad"
+            },
+            {
+                text: "Mi vida, esta carta es para decirte que eres capaz de lograr muchas cosas porque eres una persona súper fuerte. Confío ciegamente en tus capacidades; a veces los problemas estresan, pero tú puedes. Si te cansas, sabes que estoy aquí para ayudarte y si necesitas desahogarte, también lo estaré. Sé que te da pena, pero no me importa, solo me importa que tú confíes en mí y que me ames así, aunque mi locura sea un poquito arriesgada o penosa.",
+                img: "https://via.placeholder.com/300x200/5d4037/ffffff?text=Eres+Fuerte"
+            },
+            {
+                text: "Por último, mi todo, espero que te vaya súper bien hoy. Sé que te has exigido y preparado mucho para esta competencia; aunque quisiera estar allí apoyándote, sabes que lo hago desde aquí y siempre será así. No importa dónde estés, siempre te apoyaré. Te extraño muchísimo, pero si ya esperé 3 años, puedo esperar dos semanas más para volver a tenerte en mis brazos y decirte cuánto te amo. Es un amor infinito y más allá.",
+                img: "https://via.placeholder.com/300x200/5d4037/ffffff?text=Infinito"
+            }
+        ];
+
+        // 3 pares reales + 6 cartas sin pareja (iconos únicos) = 12 cartas
+        const realPairs = ['❤️', '💍', '✨'];
+        const fakes = ['🪐', '🌙', '⭐', '💎', '🌹', '🕯️'];
+        let gameDeck = [...realPairs, ...realPairs, ...fakes];
+        
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let lockBoard = false;
+
+        function initGame() {
+            const board = document.getElementById('game-board');
+            gameDeck.sort(() => Math.random() - 0.5);
+
+            gameDeck.forEach((symbol) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.symbol = symbol;
+                card.innerHTML = `
+                    <div class="front">${symbol}</div>
+                    <div class="back">📜</div>
+                `;
+                card.addEventListener('click', flipCard);
+                board.appendChild(card);
+            });
+        }
+
+        function flipCard() {
+            if (lockBoard || this.classList.contains('flip')) return;
+            this.classList.add('flip');
+            flippedCards.push(this);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [c1, c2] = flippedCards;
+            const isMatch = c1.dataset.symbol === c2.dataset.symbol;
+
+            if (isMatch) {
+                // Solo si es uno de los 3 pares reales (con mensaje)
+                const msgIndex = realPairs.indexOf(c1.dataset.symbol);
+                if (msgIndex !== -1) {
+                    setTimeout(() => showLetter(msgIndex), 600);
+                    matchedPairs++;
+                }
+                resetBoard();
+            } else {
+                lockBoard = true;
+                setTimeout(() => {
+                    c1.classList.remove('flip');
+                    c2.classList.remove('flip');
+                    resetBoard();
+                }, 1000);
+            }
+        }
+
+        function resetBoard() {
+            [flippedCards, lockBoard] = [[], false];
+        }
+
+        function showLetter(index) {
+            const modal = document.getElementById('modal');
+            const body = document.getElementById('message-body');
+            body.innerHTML = `
+                <img src="${messages[index].img}" alt="Foto">
+                <p>${messages[index].text}</p>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            if(matchedPairs === 3) {
+                document.getElementById('status').innerText = "Has encontrado todos mis sentimientos. Te amo.";
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
